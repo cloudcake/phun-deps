@@ -24,6 +24,7 @@ permissions:
   contents: read
 
 env:
+  IN_SHA256: ${{ inputs.sha256 }}
   LIBEVENT_VERSION: "2.1.12-stable"
   LIBEVENT_SHA256: "92e6de1be9ec176428fd2367677e61ceffc2ee1cb119035037a27d346b0403bb"
 
@@ -51,7 +52,7 @@ jobs:
       - name: Sources (checked)
         run: |
           curl -fsSL --retry 3 -o memcached.tar.gz "https://memcached.org/files/memcached-$VERSION.tar.gz"
-          echo "${{ inputs.sha256 }}  memcached.tar.gz" | shasum -a 256 -c -
+          echo "${IN_SHA256}  memcached.tar.gz" | shasum -a 256 -c -
           curl -fsSL --retry 3 -o libevent.tar.gz \
             "https://github.com/libevent/libevent/releases/download/release-$LIBEVENT_VERSION/libevent-$LIBEVENT_VERSION.tar.gz"
           echo "$LIBEVENT_SHA256  libevent.tar.gz" | shasum -a 256 -c -
@@ -109,7 +110,7 @@ jobs:
           tar -C "$RUNNER_TEMP/stage" -czf "dist/$name" bin
           ls -l dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: memcached-${{ matrix.platform }}
           path: dist/*.tar.gz
@@ -121,7 +122,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true

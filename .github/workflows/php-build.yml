@@ -44,6 +44,14 @@ permissions:
   contents: read
 
 env:
+  IN_MINORS: ${{ inputs.minors }}
+  IN_PHP84: ${{ inputs.php84 }}
+  IN_PHP84_SHA256: ${{ inputs.php84_sha256 }}
+  IN_PHP85: ${{ inputs.php85 }}
+  IN_PHP85_SHA256: ${{ inputs.php85_sha256 }}
+  IN_PHP86: ${{ inputs.php86 }}
+  IN_PHP86_SHA256: ${{ inputs.php86_sha256 }}
+  IN_PHP86_URL: ${{ inputs.php86_url }}
   SPC_VERSION: "2.8.5"
   # No swoole: it pulls in c-ares, and a c-ares libcurl ignores /etc/hosts-style
   # resolution that .test sites rely on. No --with-suggested-libs for the same
@@ -71,7 +79,7 @@ jobs:
         run: |
           set -euo pipefail
           minors=()
-          for m in ${{ inputs.minors }}; do
+          for m in ${IN_MINORS}; do
             case "$m" in
               8.4|8.5|8.6) minors+=("\"$m\"") ;;
               *) echo "unknown minor $m"; exit 1 ;;
@@ -103,9 +111,9 @@ jobs:
       - name: Pick version
         run: |
           case "${{ matrix.minor }}" in
-            8.4) v="${{ inputs.php84 }}"; sum="${{ inputs.php84_sha256 }}"; url="" ;;
-            8.5) v="${{ inputs.php85 }}"; sum="${{ inputs.php85_sha256 }}"; url="" ;;
-            8.6) v="${{ inputs.php86 }}"; sum="${{ inputs.php86_sha256 }}"; url="${{ inputs.php86_url }}" ;;
+            8.4) v="${IN_PHP84}"; sum="${IN_PHP84_SHA256}"; url="" ;;
+            8.5) v="${IN_PHP85}"; sum="${IN_PHP85_SHA256}"; url="" ;;
+            8.6) v="${IN_PHP86}"; sum="${IN_PHP86_SHA256}"; url="${IN_PHP86_URL}" ;;
           esac
           [ -n "$sum" ] || { echo "no SHA-256 given for PHP $v"; exit 1; }
           echo "PHP_VERSION=$v" >> "$GITHUB_ENV"
@@ -169,7 +177,7 @@ jobs:
 
       - name: PHP + composer for spc (macOS)
         if: startsWith(matrix.platform, 'macos-')
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.4"
           tools: composer
@@ -204,7 +212,7 @@ jobs:
       # the job log, so keep them when a build fails.
       - name: Keep spc logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: spc-logs-${{ matrix.minor }}-${{ matrix.platform }}
           path: |
@@ -246,7 +254,7 @@ jobs:
             || tar -C "$RUNNER_TEMP/stage" -czf "dist/$name" bin sbin
           ls -l dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: php-${{ matrix.minor }}-${{ matrix.platform }}
           path: dist/*.tar.gz
@@ -259,7 +267,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
@@ -270,11 +278,11 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           cd dist
-          for m in ${{ inputs.minors }}; do
+          for m in ${IN_MINORS}; do
             case "$m" in
-              8.4) v="${{ inputs.php84 }}" ;;
-              8.5) v="${{ inputs.php85 }}" ;;
-              8.6) v="${{ inputs.php86 }}" ;;
+              8.4) v="${IN_PHP84}" ;;
+              8.5) v="${IN_PHP85}" ;;
+              8.6) v="${IN_PHP86}" ;;
             esac
             tag="php-$v"
             files=(php-"$v"-*.tar.gz)

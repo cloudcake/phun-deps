@@ -54,6 +54,13 @@ permissions:
   contents: read
 
 env:
+  IN_MINORS: ${{ inputs.minors }}
+  IN_PHP84: ${{ inputs.php84 }}
+  IN_PHP84_SHA256: ${{ inputs.php84_sha256 }}
+  IN_PHP85: ${{ inputs.php85 }}
+  IN_PHP85_SHA256: ${{ inputs.php85_sha256 }}
+  IN_PHP86: ${{ inputs.php86 }}
+  IN_PHP86_SHA256: ${{ inputs.php86_sha256 }}
   CURL: curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors
   # manylinux2014 (CentOS 7, glibc 2.17, devtoolset-10 gcc), pinned by digest.
   MANYLINUX_X86_64: quay.io/pypa/manylinux2014_x86_64:2026.11.07-1@sha256:62eeff30ef134a85ec0f97109e008a319b0315ca5e8a6d754ee771556c02622a
@@ -70,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           minors=()
-          for m in ${{ inputs.minors }}; do
+          for m in ${IN_MINORS}; do
             case "$m" in
               8.4|8.5|8.6) minors+=("\"$m\"") ;;
               *) echo "unknown minor $m"; exit 1 ;;
@@ -110,9 +117,9 @@ jobs:
         run: |
           set -euo pipefail
           case "$MINOR" in
-            8.4) v="${{ inputs.php84 }}"; sum="${{ inputs.php84_sha256 }}" ;;
-            8.5) v="${{ inputs.php85 }}"; sum="${{ inputs.php85_sha256 }}" ;;
-            8.6) v="${{ inputs.php86 }}"; sum="${{ inputs.php86_sha256 }}" ;;
+            8.4) v="${IN_PHP84}"; sum="${IN_PHP84_SHA256}" ;;
+            8.5) v="${IN_PHP85}"; sum="${IN_PHP85_SHA256}" ;;
+            8.6) v="${IN_PHP86}"; sum="${IN_PHP86_SHA256}" ;;
           esac
           [ -n "$v" ] && [ -n "$sum" ] || { echo "no PHP $MINOR version or SHA-256 given"; exit 1; }
           case "$v" in "$MINOR".*) ;; *) echo "PHP $v is not a $MINOR release"; exit 1 ;; esac
@@ -244,7 +251,7 @@ jobs:
               ;;
           esac
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: pcov-${{ matrix.minor }}-${{ matrix.platform }}
           path: dist/*.so
@@ -257,7 +264,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
@@ -272,11 +279,11 @@ jobs:
           cd dist
           files=()
           notes="pcov.so for Phun's PHP (php-build), NTS:"
-          for m in ${{ inputs.minors }}; do
+          for m in ${IN_MINORS}; do
             case "$m" in
-              8.4) v="${{ inputs.php84 }}"; pv=1.0.12 ;;
-              8.5) v="${{ inputs.php85 }}"; pv=1.0.12 ;;
-              8.6) v="${{ inputs.php86 }}"; pv="1.0.12 + krakjoe/pcov#134 (f04029f)" ;;
+              8.4) v="${IN_PHP84}"; pv=1.0.12 ;;
+              8.5) v="${IN_PHP85}"; pv=1.0.12 ;;
+              8.6) v="${IN_PHP86}"; pv="1.0.12 + krakjoe/pcov#134 (f04029f)" ;;
             esac
             notes="$notes PHP $m (built against $v): pcov $pv;"
             for p in linux-x86_64 linux-aarch64 macos-aarch64 macos-x86_64; do
@@ -287,7 +294,7 @@ jobs:
           done
           if [ -z "$TAG" ]; then
             TAG="pcov-1.0.12"
-            case " ${{ inputs.minors }} " in *" 8.6 "*) TAG="$TAG-f04029f" ;; esac
+            case " ${IN_MINORS} " in *" 8.6 "*) TAG="$TAG-f04029f" ;; esac
             TAG="$TAG-$(date -u +%Y%m%d)"
           fi
           if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then

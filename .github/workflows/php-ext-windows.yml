@@ -60,6 +60,10 @@ permissions:
   contents: read
 
 env:
+  IN_MINORS: ${{ inputs.minors }}
+  IN_PHP84: ${{ inputs.php84 }}
+  IN_PHP85: ${{ inputs.php85 }}
+  IN_PHP86: ${{ inputs.php86 }}
   # php-build.yml's list; Verify checks every one of them loads on Windows.
   PHP_EXTENSIONS: "apcu,bcmath,bz2,calendar,ctype,curl,dba,dom,event,exif,fileinfo,filter,ftp,gd,gmp,iconv,imagick,intl,mbstring,mbregex,memcached,mysqli,mysqlnd,opcache,openssl,opentelemetry,pcntl,pdo,pdo_mysql,pdo_pgsql,pdo_sqlite,pgsql,phar,posix,protobuf,readline,redis,session,shmop,simplexml,soap,sockets,sodium,sqlite3,sysvmsg,sysvsem,sysvshm,tokenizer,xml,xmlreader,xmlwriter,xsl,zip,zlib"
   # No config.w32 in php-src: Unix process control and System V IPC only.
@@ -82,7 +86,7 @@ jobs:
         run: |
           set -euo pipefail
           minors=()
-          for m in ${{ inputs.minors }}; do
+          for m in ${IN_MINORS}; do
             case "$m" in
               8.4|8.5|8.6) minors+=("\"$m\"") ;;
               *) echo "unknown minor $m"; exit 1 ;;
@@ -325,7 +329,7 @@ jobs:
 
       - name: Keep build logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: build-logs-${{ matrix.minor }}-windows-x86_64
           path: |
@@ -563,7 +567,7 @@ jobs:
           Copy-Item "$env:W\ondemand\*.dll" dist\
           Get-ChildItem dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: php-ext-${{ matrix.minor }}-windows-x86_64
           path: |
@@ -578,7 +582,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
@@ -589,11 +593,11 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           cd dist
-          for m in ${{ inputs.minors }}; do
+          for m in ${IN_MINORS}; do
             case "$m" in
-              8.4) v="${{ inputs.php84 }}" ;;
-              8.5) v="${{ inputs.php85 }}" ;;
-              8.6) v="${{ inputs.php86 }}" ;;
+              8.4) v="${IN_PHP84}" ;;
+              8.5) v="${IN_PHP85}" ;;
+              8.6) v="${IN_PHP86}" ;;
             esac
             tag="php-ext-windows-$v"
             files=("php-ext-$v-windows-x86_64.zip" "pcov-$m-windows-x86_64.dll" "xdebug-$m-windows-x86_64.dll")

@@ -20,6 +20,9 @@ on:
 permissions:
   contents: read
 
+env:
+  IN_SHA256: ${{ inputs.sha256 }}
+
 jobs:
   build:
     name: valkey ${{ matrix.platform }}
@@ -41,7 +44,7 @@ jobs:
       - name: Source (checked)
         run: |
           curl -fsSL --retry 3 -o valkey.tar.gz "https://github.com/valkey-io/valkey/archive/refs/tags/$VERSION.tar.gz"
-          echo "${{ inputs.sha256 }}  valkey.tar.gz" | shasum -a 256 -c -
+          echo "${IN_SHA256}  valkey.tar.gz" | shasum -a 256 -c -
           tar -xzf valkey.tar.gz
 
       # No TLS (Phun listens on loopback only), so nothing links OpenSSL and
@@ -83,7 +86,7 @@ jobs:
           tar -C "$RUNNER_TEMP/stage" -czf "dist/$name" bin
           ls -l dist
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: valkey-${{ matrix.platform }}
           path: dist/*.tar.gz
@@ -95,7 +98,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: dist
           merge-multiple: true
