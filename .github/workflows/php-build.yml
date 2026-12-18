@@ -166,12 +166,14 @@ jobs:
           tar -czf downloads/protobuf-86.tgz -C downloads/protobuf-86 protobuf-5.36.2
           rm -rf downloads/protobuf-86
           echo "SPC_PROTOBUF_FILE=protobuf-86.tgz" >> "$GITHUB_ENV"
-          mkdir -p downloads/event-86
+          # Outside downloads/ itself: spc copies a file:// source to
+          # downloads/<its name>, which would truncate it in place.
+          mkdir -p downloads/event-86 downloads/event-in
           curl -fsSL --retry 3 -o downloads/event-86/src.tgz https://pecl.php.net/get/event-3.2.0.tgz
           tar -xzf downloads/event-86/src.tgz -C downloads/event-86
-          tar -czf downloads/event-86.tgz -C downloads/event-86 event-3.2.0
+          tar -czf downloads/event-in/event-3.2.0.tgz -C downloads/event-86 event-3.2.0
           rm -rf downloads/event-86
-          echo "SPC_EVENT_FILE=event-86.tgz" >> "$GITHUB_ENV"
+          echo "SPC_EVENT_FILE=event-in/event-3.2.0.tgz" >> "$GITHUB_ENV"
           grep -n "'86'" src/SPC/store/SourcePatcher.php
           grep -n "^SPC_MICRO_PATCHES\|^SPC_CMD_PREFIX_PHP_CONFIGURE" config/env.ini
 
