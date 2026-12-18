@@ -1,0 +1,138 @@
+# Completes the releases of a PHP patch once php-build and php-ext-windows
+# have published them. Manual only: run it from the Actions tab with the
+# versions both of them built.
+#
+# php-<version> gets the official windows.php.net NTS x64 zip, unmodified and
+# checked against windows.php.net's sha256sum.txt (Phun installs it from
+# here), the source of the LGPL libraries in that zip (the winlibs packages of
+# the series it was built with, at their tags) with a list of them, and a
+# NOTICE.md. php-ext-windows-<version> gets the licence and source files the
+# previous release of its minor carried (ACKNOWLEDGEMENTS.txt, the ImageMagick
+# delegate sources, src-*, the pcov and Xdebug licences; the extension
+# versions are pinned in php-ext-windows, so they carry over), its NOTICE.md
+# and the workflow that built it. Both SHA256SUMS are rewritten to list every
+# file. Run it again to replace what it added.
+name: php-mirror
+
+on:
+  workflow_dispatch:
+    inputs:
+      versions:
+        description: PHP versions to complete, space separated (8.4.29 8.5.14 8.6.1)
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  IN_VERSIONS: ${{ inputs.versions }}
+  SPC_VERSION: "2.8.5"
+
+jobs:
+  mirror:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Complete the releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          win=https://downloads.php.net/~windows
+          fetch() { curl -fsSL --retry 5 --retry-all-errors "$@"; }
+          fetch -o "$RUNNER_TEMP/sha256sum.txt" "$win/releases/sha256sum.txt"
+          for v in ${IN_VERSIONS}; do
+            [[ "$v" =~ ^8\.[0-9]+\.[0-9]+$ ]] || { echo "not a PHP version: $v"; exit 1; }
+            minor="${v%.*}"
+            tag="php-$v"
+            ext="php-ext-windows-$v"
+            gh release view "$tag" --repo "$REPO" >/dev/null || { echo "$tag is not published yet (run php-build)"; exit 1; }
+            gh release view "$ext" --repo "$REPO" >/dev/null || { echo "$ext is not published yet (run php-ext-windows)"; exit 1; }
+            work="$RUNNER_TEMP/$v"
+            mkdir -p "$work/php" "$work/ext"
+
+            cd "$work/php"
+            zip=$(grep -oE "php-$v-nts-Win32-vs[0-9]+-x64\.zip" "$RUNNER_TEMP/sha256sum.txt" | head -n1)
+            [ -n "$zip" ] || { echo "windows.php.net has no NTS x64 zip of $v"; exit 1; }
+            vs=$(echo "$zip" | grep -oE 'vs[0-9]+')
+            want=$(awk -v f="*$zip" '$2 == f { print $1 }' "$RUNNER_TEMP/sha256sum.txt")
+            fetch -o "$zip" "$win/releases/$zip" || fetch -o "$zip" "$win/releases/archives/$zip"
+            echo "$want  $zip" | sha256sum -c -
+
+            fetch -o packages.txt "$win/php-sdk/deps/series/packages-$minor-$vs-x64-stable.txt"
+            pkg() { grep -oE "^$1-[0-9][^ ]*-$vs-x64\.zip" packages.txt | head -n1 | sed "s/-$vs-x64\.zip$//"; }
+            glib=$(pkg glib); enchant=$(pkg libenchant2); iconv=$(pkg libiconv); intl=$(pkg libintl)
+            for p in "$glib" "$enchant" "$iconv" "$intl"; do
+              [ -n "$p" ] || { echo "packages-$minor-$vs lists no glib, libenchant2, libiconv or libintl"; cat packages.txt; exit 1; }
+            done
+            # The series list is today's; the zip must have been built with it.
+            unzip -p "$zip" glib-2.dll > glib-2.dll
+            built=$(python3 -I -c 'import re,sys; s=open(sys.argv[1],"rb").read().decode("utf-16le","ignore"); print(re.search(r"FileVersion\x00+([0-9.]+)", s).group(1))' glib-2.dll)
+            rm glib-2.dll
+            listed="${glib#glib-}"; listed="${listed%-*}"
+            [ "$built" = "$listed" ] || [ "$built" = "${glib#glib-}" ] \
+              || { echo "$zip has GLib $built but packages-$minor-$vs lists $glib"; exit 1; }
+            fetch -o "winlibs-$glib.tar.gz" "https://github.com/winlibs/glib/archive/refs/tags/$glib.tar.gz"
+            fetch -o "winlibs-enchant-$enchant.tar.gz" "https://github.com/winlibs/enchant/archive/refs/tags/$enchant.tar.gz"
+            fetch -o "winlibs-$iconv.tar.gz" "https://github.com/winlibs/libiconv/archive/refs/tags/$iconv.tar.gz"
+            fetch -o "winlibs-gettext-$intl.tar.gz" "https://github.com/winlibs/gettext/archive/refs/tags/$intl.tar.gz"
+            ver() { echo "${1#*-}" | sed 's/-[0-9]*$//'; }
+            {
+              echo "Source for the LGPL libraries in the official windows.php.net PHP zips on this release"
+              echo "(unmodified copies). The zips were built by the PHP project with its dependency packages"
+              echo "from downloads.php.net/~windows/php-sdk/deps; these are the sources of those packages"
+              echo "(github.com/winlibs, at the package tags):"
+              printf '  %-42s %-18s %-18s %s\n' "glib-2.dll, gobject-2.dll, gmodule-2.dll" "GLib $(ver "$glib")" LGPL-2.1-or-later "winlibs-$glib.tar.gz"
+              printf '  %-42s %-18s %-18s %s\n' "libenchant2.dll, lib/enchant/*.dll" "Enchant $(ver "$enchant")" LGPL-2.1-or-later "winlibs-enchant-$enchant.tar.gz"
+              printf '  %-42s %-18s %-18s %s\n' "libiconv (linked into php8.dll)" "libiconv $(ver "$iconv")" LGPL-2.1-or-later "winlibs-$iconv.tar.gz"
+              printf '  %-42s %-18s %-18s %s\n' "libintl (linked into the GLib DLLs)" "gettext libintl" LGPL-2.1-or-later "winlibs-gettext-$intl.tar.gz"
+              echo "PHP itself: license.txt in the zip."
+            } > "php-$v-windows-LGPL-SOURCES.txt"
+            case "$minor" in
+              8.4|8.5) licence="PHP License 3.01" ;;
+              *) licence="BSD-3-Clause" ;;
+            esac
+            cat > NOTICE.md <<EOF
+          # PHP $v: Linux and macOS built by Cloudcake; Windows zips from windows.php.net, unmodified
+
+          Mirrored by Cloudcake so Phun can install it reliably.
+
+          - **Licence:** $licence; statically linked libraries keep their own licences (https://github.com/php/php-src/blob/php-$v/LICENSE)
+          - **Source code:** https://www.php.net/distributions/php-$v.tar.gz
+
+          Built by Cloudcake with static-php-cli $SPC_VERSION (https://github.com/crazywhalecc/static-php-cli/tree/$SPC_VERSION); statically linked libraries keep their own licences (OpenSSL, ICU, libxml2, zlib, GMP and libiconv under LGPL, and others), listed at https://github.com/crazywhalecc/static-php-cli/blob/$SPC_VERSION/config/lib.json. Build workflow: https://github.com/cloudcake/phun-deps/tree/main/.github/workflows. This product includes PHP software, freely available from <https://www.php.net/software/>.
+
+          Each archive keeps the licence and notice files it was published with.
+          EOF
+            gh release download "$tag" --repo "$REPO" --pattern "php-$v-*.tar.gz" --dir built
+            (cd built && sha256sum php-"$v"-*.tar.gz) > SHA256SUMS
+            [ "$(wc -l < SHA256SUMS)" -eq 4 ] || { echo "$tag: expected 4 archives"; exit 1; }
+            added=("$zip" "php-$v-windows-LGPL-SOURCES.txt" winlibs-*.tar.gz)
+            sha256sum "${added[@]}" >> SHA256SUMS
+            cat SHA256SUMS
+            gh release upload "$tag" --repo "$REPO" --clobber "${added[@]}" NOTICE.md SHA256SUMS
+
+            cd "$work/ext"
+            prev=$(gh release list --repo "$REPO" --limit 200 --json tagName --jq '.[].tagName' \
+              | grep -E "^php-ext-windows-${minor//./\\.}\.[0-9]+$" | grep -vx "$ext" | sort -V | tail -n1)
+            [ -n "$prev" ] || { echo "no earlier php-ext-windows release of $minor to take the licence files from"; exit 1; }
+            pv="${prev#php-ext-windows-}"
+            echo "$ext: licence and source files from $prev"
+            gh release download "$prev" --repo "$REPO" --dir carried \
+              --pattern ACKNOWLEDGEMENTS.txt --pattern 'imagemagick-*' --pattern 'src-*' \
+              --pattern "pcov-$minor-LICENSE" --pattern "xdebug-$minor-LICENSE" --pattern NOTICE.md
+            sed "s/PHP ${pv//./\\.} /PHP $v /" carried/NOTICE.md > NOTICE.md
+            grep -q "PHP $v " NOTICE.md || { echo "$prev's NOTICE.md does not name PHP $pv"; exit 1; }
+            rm carried/NOTICE.md
+            mapfile -t added < <(ls carried)
+            mv carried/* .
+            cp "$GITHUB_WORKSPACE/.github/workflows/php-ext-windows.yml" .
+            gh release download "$ext" --repo "$REPO" --dir built \
+              --pattern "php-ext-$v-windows-x86_64.zip" --pattern "pcov-$minor-windows-x86_64.dll" --pattern "xdebug-$minor-windows-x86_64.dll"
+            added+=(php-ext-windows.yml)
+            { (cd built && sha256sum *); sha256sum "${added[@]}"; } | sort -k2 > SHA256SUMS
+            cat SHA256SUMS
+            gh release upload "$ext" --repo "$REPO" --clobber "${added[@]}" NOTICE.md SHA256SUMS
+          done

@@ -3,7 +3,9 @@
 # downloads from. Manual only: run it from the Actions tab.
 #
 # Publishes to this repo's Releases (tag php-<version>) with the built-in token.
-# After it finishes, run Phun's `scripts/pin-php.sh <tag>` for each version tag.
+# After it and php-ext-windows finish, run php-mirror with the same versions (it
+# adds the windows.php.net zip Phun installs), then Phun's
+# `scripts/pin-php.sh <tag>` for each php-<version> and php-ext-windows-<version>.
 # `minors` picks what to build ("8.6" alone, say). Untick publish for a test build
 # (a release candidate, say): the archives stay as run artifacts only.
 name: php-build
@@ -13,25 +15,25 @@ on:
     inputs:
       php84:
         description: PHP 8.4 patch version
-        default: "8.4.27"
+        default: "8.4.29"
       php84_sha256:
         description: SHA-256 of php-<php84>.tar.gz from php.net
-        default: "5bafed9994c1a49796b25b5f61c22c9183bfe046b6acc7b363842d03c77f972f"
+        default: "af98d3953944696a41a2264fbea8551170ebbcc933527dc846d93ff17849097a"
       php85:
         description: PHP 8.5 patch version
-        default: "8.5.12"
+        default: "8.5.14"
       php85_sha256:
         description: SHA-256 of php-<php85>.tar.gz from php.net
-        default: "81a0f450349e84b08eb43faa85f8a4c835684f3cc1c50471775d1317a046c525"
+        default: "d8dc44125cc86137dbd5d8fa15852ecf319705c07d67ee8068656ee385742ca1"
       minors:
         description: Which minors to build, space separated
-        default: "8.4 8.5"
+        default: "8.4 8.5 8.6"
       php86:
         description: PHP 8.6 version (8.6.0RC7 for a release candidate)
-        default: ""
+        default: "8.6.1"
       php86_sha256:
         description: SHA-256 of php-<php86>.tar.gz
-        default: ""
+        default: "32684d9c10e9a412d7eec42697010f08eeef7fa225f28fef20fda95740c24018"
       php86_url:
         description: Where php-<php86>.tar.gz is, when not php.net/distributions (release candidates are on downloads.php.net)
         default: ""
