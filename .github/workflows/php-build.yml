@@ -171,6 +171,10 @@ jobs:
           mkdir -p downloads/event-86 downloads/event-in
           curl -fsSL --retry 3 -o downloads/event-86/src.tgz https://pecl.php.net/get/event-3.2.0.tgz
           tar -xzf downloads/event-86/src.tgz -C downloads/event-86
+          # PECL's package keeps php_event.h only under php8/, and PHP's
+          # genif.sh reads each static extension's top-level headers for its
+          # phpext_*_ptr: with none there the built-in extension list breaks.
+          printf '/* phpext_event_ptr */\n#include "php8/php_event.h"\n' > downloads/event-86/event-3.2.0/php_event.h
           tar -czf downloads/event-in/event-3.2.0.tgz -C downloads/event-86 event-3.2.0
           rm -rf downloads/event-86
           echo "SPC_EVENT_FILE=event-in/event-3.2.0.tgz" >> "$GITHUB_ENV"
