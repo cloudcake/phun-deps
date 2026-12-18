@@ -136,8 +136,9 @@ jobs:
       # Extensions whose releases do not build against 8.6 yet (8.6 removed
       # XtOffsetOf, zval_dtor, INI_STR and other old internal aliases):
       # APCu, imagick, memcached and redis come from pinned commits of their
-      # main branches, which do; event from its 3.2.0 release, newer than the
-      # one spc pins. protobuf has no 8.6-ready version at all, so its
+      # main branches, which do; event from its 3.2.0 PECL release, newer than
+      # the one spc pins (Bitbucket, where spc gets event, no longer serves
+      # archives). protobuf has no 8.6-ready version at all, so its
       # 5.36.2 release is built with zval_dtor() renamed to
       # zval_ptr_dtor_nogc(), the function it was an alias of.
       - name: static-php-cli for PHP 8.6
@@ -154,8 +155,7 @@ jobs:
             printf -- '--custom-url apcu:https://github.com/krakjoe/apcu/archive/fb2c942552a3f5dab7f4dea4afb5cf0831222c57.tar.gz '
             printf -- '--custom-url ext-imagick:https://github.com/Imagick/imagick/archive/55ed2e9fda264395636a2e27e51f31673f5566ab.tar.gz '
             printf -- '--custom-url memcached:https://github.com/php-memcached-dev/php-memcached/archive/0b52d3657140750fa0eddd20cdbfc6edc8fbdadd.tar.gz '
-            printf -- '--custom-url redis:https://github.com/phpredis/phpredis/archive/9b4b2ef6aa7537f16a3e37cf548a7ad533fa1e82.tar.gz '
-            printf -- '--custom-url ext-event:https://bitbucket.org/osmanov/pecl-event/get/3.2.0.tar.gz\n'
+            printf -- '--custom-url redis:https://github.com/phpredis/phpredis/archive/9b4b2ef6aa7537f16a3e37cf548a7ad533fa1e82.tar.gz\n'
           } >> "$GITHUB_ENV"
           mkdir -p downloads/protobuf-86
           curl -fsSL --retry 3 -o downloads/protobuf-86/src.tgz https://pecl.php.net/get/protobuf-5.36.2.tgz
@@ -166,6 +166,12 @@ jobs:
           tar -czf downloads/protobuf-86.tgz -C downloads/protobuf-86 protobuf-5.36.2
           rm -rf downloads/protobuf-86
           echo "SPC_PROTOBUF_FILE=protobuf-86.tgz" >> "$GITHUB_ENV"
+          mkdir -p downloads/event-86
+          curl -fsSL --retry 3 -o downloads/event-86/src.tgz https://pecl.php.net/get/event-3.2.0.tgz
+          tar -xzf downloads/event-86/src.tgz -C downloads/event-86
+          tar -czf downloads/event-86.tgz -C downloads/event-86 event-3.2.0
+          rm -rf downloads/event-86
+          echo "SPC_EVENT_FILE=event-86.tgz" >> "$GITHUB_ENV"
           grep -n "'86'" src/SPC/store/SourcePatcher.php
           grep -n "^SPC_MICRO_PATCHES\|^SPC_CMD_PREFIX_PHP_CONFIGURE" config/env.ini
 
@@ -194,7 +200,8 @@ jobs:
           bin/spc doctor --auto-fix
           bin/spc download --with-php="${{ matrix.minor }}" --for-extensions="$PHP_EXTENSIONS" \
             --custom-url "php-src:file://$PWD/downloads/php-src-in/php-$PHP_VERSION.tar.gz" $SPC_EXTRA_SOURCES \
-            ${SPC_PROTOBUF_FILE:+--custom-url "protobuf:file://$PWD/downloads/$SPC_PROTOBUF_FILE"} --retry 3
+            ${SPC_PROTOBUF_FILE:+--custom-url "protobuf:file://$PWD/downloads/$SPC_PROTOBUF_FILE"} \
+            ${SPC_EVENT_FILE:+--custom-url "ext-event:file://$PWD/downloads/$SPC_EVENT_FILE"} --retry 3
           bin/spc build "$PHP_EXTENSIONS" --with-libs="$PHP_LIBS" --build-cli --build-fpm
 
       # glibc build in spc's own container, so php can dlopen the bundled
@@ -207,7 +214,8 @@ jobs:
         run: |
           bin/spc-gnu-docker download --with-php="${{ matrix.minor }}" --for-extensions="$PHP_EXTENSIONS" \
             --custom-url "php-src:file:///app/downloads/php-src-in/php-$PHP_VERSION.tar.gz" $SPC_EXTRA_SOURCES \
-            ${SPC_PROTOBUF_FILE:+--custom-url "protobuf:file:///app/downloads/$SPC_PROTOBUF_FILE"} --retry 3
+            ${SPC_PROTOBUF_FILE:+--custom-url "protobuf:file:///app/downloads/$SPC_PROTOBUF_FILE"} \
+            ${SPC_EVENT_FILE:+--custom-url "ext-event:file:///app/downloads/$SPC_EVENT_FILE"} --retry 3
           bin/spc-gnu-docker build "$PHP_EXTENSIONS" --with-libs="$PHP_LIBS" --build-cli --build-fpm
 
       # spc keeps configure and compiler output in its own log files, not
